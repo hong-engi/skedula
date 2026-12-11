@@ -2,11 +2,11 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { dayKey, dueText, daysLeft, heat, isPickedToday, type Task } from '@skedula/core';
 import { color } from '../theme';
 
-type Props = { task: Task; now: Date; reason?: string; onChange: (t: Task) => void; onEdit: (t: Task) => void };
+type Props = { task: Task; now: Date; reason?: string; onChange: (t: Task) => void; onEdit: (t: Task) => void; onTime?: (t: Task) => void };
 
 const clock = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 
-export function TaskRow({ task: t, now, reason, onChange, onEdit }: Props) {
+export function TaskRow({ task: t, now, reason, onChange, onEdit, onTime }: Props) {
   const picked = isPickedToday(t, now);
   const h = heat(t, now);
   return (
@@ -22,11 +22,17 @@ export function TaskRow({ task: t, now, reason, onChange, onEdit }: Props) {
         {t.at != null && t.len != null && picked && <Text style={s.meta}>{clock(t.at)}–{clock(t.at + t.len)}</Text>}
       </Pressable>
       {!!t.due && <Text style={[s.due, daysLeft(t, now) <= 3 && s.urgent]}>{dueText(t, now)}</Text>}
-      {!t.done && (
-        <Pressable onPress={() => onChange({ ...t, todayDate: picked ? null : dayKey(now) })} hitSlop={8}
+      {!t.done && !(picked && t.at != null) && (
+        <Pressable onPress={() => onChange({ ...t, todayDate: picked ? null : dayKey(now), at: null, len: null })} hitSlop={8}
           accessibilityLabel={picked ? '오늘 선택 해제' : '오늘로 고르기'}>
           <Text style={s.star}>{picked ? '★' : '☆'}</Text>
         </Pressable>
+      )}
+      {!t.done && onTime && (
+        <Pressable onPress={() => onTime(t)} hitSlop={8} accessibilityLabel="작업 시간 편집"><Text style={s.star}>◷</Text></Pressable>
+      )}
+      {!t.done && picked && t.at != null && (
+        <Pressable onPress={() => onChange({ ...t, at: null, len: null })} hitSlop={8} accessibilityLabel="시간 배정 취소"><Text style={s.star}>×</Text></Pressable>
       )}
     </View>
   );

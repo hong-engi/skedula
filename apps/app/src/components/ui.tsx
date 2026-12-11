@@ -3,7 +3,7 @@ import { color } from '../theme';
 
 export function Button({ title, kind = 'plain', ...rest }: PressableProps & { title: string; kind?: 'plain' | 'primary' | 'danger' }) {
   return (
-    <Pressable accessibilityRole="button" {...rest} style={[s.btn, kind === 'primary' && s.primary]}>
+    <Pressable accessibilityRole="button" {...rest} style={[s.btn, kind === 'primary' && s.primary, rest.disabled && { opacity: 0.45 }]}>
       <Text style={[s.text, kind === 'primary' && s.primaryText, kind === 'danger' && s.danger]}>{title}</Text>
     </Pressable>
   );

@@ -57,3 +57,7 @@ export function monthGrid(key: string): { date: string; inMonth: boolean }[];
 export function addMonths(key: string, n: number): string;
 export function dueOn(tasks: Task[], date: string): Task[];
 export function newAppointment(f: Partial<Appointment> & { title: string; date: string; at: number; len: number }, now?: Date): Appointment;
+export function tickAt(x: number, y: number, unit: 0 | 1): number | null;
+export function applyClock(values: [number, number], endpoint: 0 | 1, unit: 0 | 1, n: number): [number, number];
+export function dragHour(hour: number, lastTick: number | null, tick: number): number;
+export function isPm(minute: number): boolean;
