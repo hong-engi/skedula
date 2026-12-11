@@ -1,0 +1,12 @@
+{
+  "name": "skedula",
+  "private": true,
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "app": "npm --workspace apps/app run start",
+    "web": "npm --workspace apps/app run web",
+    "desktop": "npm --workspace apps/desktop run dev",
+    "desktop:build": "npm --workspace apps/desktop run build",
+    "test": "npm --workspace packages/core test"
+  }
+}
