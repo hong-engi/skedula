@@ -5,7 +5,7 @@
 <main><header><div><small id="date"></small><h1 id="page"></h1></div><div id="calendarMemo" role="group" aria-label="메모함 미리보기" hidden><button id="memoText" title="메모함 열기"></button><button id="nextMemo" aria-label="다음 메모" title="다음 메모">›</button></div><button id="add" title="새 항목" aria-label="새 항목">＋</button></header>
 <div id="calendarViews" role="group" aria-label="캘린더 보기"><button>오늘</button><button>주간</button><button>월간</button></div>
 <section id="month" hidden><div class="week-bar"><div class="week-pager"><button id="prevMonth" class="week-arrow" aria-label="이전 달"></button><h2 id="monthRange" aria-live="polite"></h2><button id="nextMonth" class="week-arrow" aria-label="다음 달"></button></div><button id="thisMonth">이번 달로</button></div><div id="monthGrid"></div></section>
-<div id="layout"><section id="schedule"><h2 id="schedule-title">시간표</h2><div id="scroll" tabindex="0" role="region" aria-labelledby="schedule-title"><div id="timeline"></div></div></section><section id="list"><h2 id="listTitle"></h2><div id="tasks"></div></section></div>
+<div id="layout"><section id="schedule"><h2 id="schedule-title">시간표</h2><div id="scroll" tabindex="0" role="region" aria-labelledby="schedule-title"><div id="timeline"></div></div></section><section id="list"><h2 id="listTitle"></h2><div id="tasks"></div><label id="autoToggle" class="auto-toggle" hidden><input type="checkbox" id="autoShow"> 챙길 일 자동 표시</label></section></div>
 <section id="week" hidden><div class="week-bar">
   <div class="week-pager" role="group" aria-label="주 이동">
     <button id="prevWeek" class="week-arrow" aria-label="이전 주" title="이전 주"></button>
@@ -19,4 +19,4 @@
 <dialog id="editor"><form id="form"><h2 id="heading"></h2><label id="nameLabel">이름<input id="titleInput" maxlength="100"></label>
 <div id="details"><label>중요도 (1–10)<input id="level" type="number" min="1" max="10" step="1" required></label><div class="pair"><label>마감일 · 선택<input type="date" id="due"></label><label>마감 시각 · 선택<input type="time" id="dueTime"></label></div></div>
 <div id="timing"><label>할 일<select id="choice"></select></label><div id="rangeClock"></div><p id="hint" role="status"></p></div><footer><button type="button" id="cancel">취소</button><button class="primary">저장</button></footer></form></dialog>
-<script src="range-clock.js"></script><script src="planning.js"></script><script src="today.js"></script></html>
+<script src="range-clock.js"></script><script src="planning.js"></script><script src="today-picks.js"></script><script src="today.js"></script></html>

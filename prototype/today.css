@@ -58,3 +58,5 @@ h1{font-size:29px;letter-spacing:-1px}h2{font-size:16px}
 #calendarMemo #memoText{min-width:0;padding:4px;text-align:left;line-height:1.45;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
 #nextMemo{flex:none;padding:4px 8px}
 @media(max-width:610px){header:has(#calendarMemo:not([hidden])){flex-wrap:wrap}#calendarMemo{order:3;flex-basis:100%;max-width:100%;margin:4px 0 0}}
+.list-sub{margin:18px 0 4px;font-size:13px;font-weight:600;color:#52655a}.reason{color:#732232}
+.auto-toggle{display:flex;gap:6px;align-items:center;margin-top:14px;font-size:12px;color:#536559}

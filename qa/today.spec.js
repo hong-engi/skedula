@@ -208,3 +208,20 @@ test('시간표 드래그 미리보기는 15분 경계에서 즉시 바뀐다',a
   await expect(page.locator('#editor')).toBeVisible();
   await expect(page.getByRole('button',{name:'종료 오전 30분 조정'})).toBeVisible();
 });
+test('오늘 화면에 챙길 일을 보여주고 자동 표시를 끄면 고른 일만 남긴다',async({page})=>{
+  const list=page.locator('#tasks');
+  const reply=list.locator('.row').filter({hasText:'회신 보내기'});
+  const portfolio=list.locator('.row').filter({hasText:'포트폴리오 정리'});
+  await expect(page.locator('.list-sub')).toHaveText('챙길 일');
+  await expect(reply.locator('.reason')).toHaveText('오늘 17:00 마감');
+  await expect(portfolio.locator('.reason')).toHaveText('마감 없음 · 중요');
+  await portfolio.getByRole('button',{name:'오늘로 고르기'}).click();
+  await expect(portfolio).toHaveCount(1);
+  await expect(portfolio.locator('.reason')).toHaveCount(0);
+  await page.getByLabel('챙길 일 자동 표시').uncheck();
+  await expect(list).not.toContainText('회신 보내기');
+  await page.reload();
+  await expect(portfolio).toHaveCount(1);
+  await expect(list).not.toContainText('회신 보내기');
+  await expect(page.getByLabel('챙길 일 자동 표시')).not.toBeChecked();
+});

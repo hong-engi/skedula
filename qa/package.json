@@ -1,6 +1,11 @@
 {
   "name": "skedula-preview-qa",
   "private": true,
-  "scripts": {"test": "playwright test"},
-  "devDependencies": {"@playwright/test": "1.65.1"}
+  "scripts": {
+    "test": "playwright test",
+    "test:unit": "node --test today-picks.test.js"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1"
+  }
 }

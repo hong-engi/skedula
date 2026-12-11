@@ -98,6 +98,33 @@ for(const event of ['pointerleave','focusout'])el('calendarMemo').addEventListen
 document.addEventListener('visibilitychange',()=>showCalendarMemo());
 document.querySelectorAll('dialog').forEach(d=>d.addEventListener('close',()=>showCalendarMemo()));
 reducedMotion.addEventListener('change',()=>showCalendarMemo());
+function taskRow(t,reason){
+  const row=node('div',null,'row'), check=node('input');
+  check.type='checkbox';check.checked=!!t.done;check.onchange=()=>{t.done=check.checked;save(t)};
+  check.setAttribute('aria-label',t.title+' 완료');
+  const name=button(t.title,()=>editDetails(t));name.className='task-name';name.title='이름, 중요도, 마감 편집';name.setAttribute('aria-label',t.title+' 편집');
+  const badge=node('span',String(t.level),'priority-mark');
+  badge.title='중요도 '+t.level+'점';badge.setAttribute('role','img');badge.setAttribute('aria-label',badge.title);
+  const info=node('div',null,'info');info.append(name);
+  if(reason)info.append(node('div',reason,'meta reason'));
+  if(t.at!=null)info.append(node('div',range(t),'meta'));
+  row.dataset.index=tasks.indexOf(t);paintUrgency(row,t);row.classList.toggle('finished',!!t.done);
+  row.append(check,badge,info);
+  if(t.due){
+    const due=node('time',dueText(t),daysLeft(t)<=3?'due urgent':'due');
+    due.dateTime=t.due+(t.dueTime?'T'+t.dueTime:'');due.title='마감 '+t.due+(t.dueTime?' '+t.dueTime:'');
+    row.append(due)
+  }
+  if(!t.done){
+    const actions=node('div',null,'actions');row.append(actions);
+    if(t.at==null)actions.append(icon(t.today?'★':'☆',t.today?'오늘 선택 해제':'오늘로 고르기',()=>{t.today=!t.today;save(t)}));
+    actions.append(icon('◷','작업 시간 편집',()=>openTime(t,t.at??660,t.len??30)));
+    if(t.at!=null)actions.append(icon('×','시간 배정 취소',()=>{delete t.at;save(t)}));
+  }
+  return row
+}
+let autoShow=localStorage.getItem('skedula-auto-today')!=='off';
+el('autoShow').onchange=e=>{autoShow=e.target.checked;localStorage.setItem('skedula-auto-today',autoShow?'on':'off');render()};
 function render(){
   showCalendarMemo();
   const today=page==='오늘', bucket=page==='버킷리스트';
@@ -114,33 +141,21 @@ function render(){
   if(page==='월간'){renderMonth();return}
   if(page==='주간'){renderWeek();return}
   if(page==='메모함'){renderInbox();return}
-  el('schedule').hidden=!today;el('listTitle').hidden=!today;el('listTitle').textContent='오늘 고른 일';
-  const items=tasks.filter(t=>!t.inbox).filter(t=>today?t.today:(t.group==='버킷리스트')===bucket).sort(compareTasks);
+  el('schedule').hidden=!today;el('listTitle').hidden=!today;el('listTitle').textContent='오늘로 고른 일';
+  el('autoToggle').hidden=!today;el('autoShow').checked=autoShow;
   const list=el('tasks');list.replaceChildren();
-  if(!items.length){list.append(node('p',today?'오늘 하기로 고른 일이 없습니다.':'아직 항목이 없습니다.'));if(today)list.append(button('할 일에서 고르기',()=>navigate('할 일')))}
-  for(const t of items){
-    const row=node('div',null,'row'), check=node('input');
-    check.type='checkbox';check.checked=!!t.done;check.onchange=()=>{t.done=check.checked;save(t)};
-    check.setAttribute('aria-label',t.title+' 완료');
-    const name=button(t.title,()=>editDetails(t));name.className='task-name';name.title='이름, 중요도, 마감 편집';name.setAttribute('aria-label',t.title+' 편집');
-    const badge=node('span',String(t.level),'priority-mark');
-    badge.title='중요도 '+t.level+'점';badge.setAttribute('role','img');badge.setAttribute('aria-label',badge.title);
-    const info=node('div',null,'info');info.append(name);
-    if(t.at!=null)info.append(node('div',range(t),'meta'));
-    row.dataset.index=tasks.indexOf(t);paintUrgency(row,t);row.classList.toggle('finished',!!t.done);
-    row.append(check,badge,info);
-    if(t.due){
-      const due=node('time',dueText(t),daysLeft(t)<=3?'due urgent':'due');
-      due.dateTime=t.due+(t.dueTime?'T'+t.dueTime:'');due.title='마감 '+t.due+(t.dueTime?' '+t.dueTime:'');
-      row.append(due)
+  if(today){
+    const {picked,suggested}=todayLists(tasks,daysLeft,autoShow);
+    if(!picked.length){list.append(node('p','오늘 하기로 고른 일이 없습니다.'));list.append(button('할 일에서 고르기',()=>navigate('할 일')))}
+    for(const t of picked.sort(compareTasks))list.append(taskRow(t));
+    if(suggested.length){
+      const heading=node('h3','챙길 일','list-sub');heading.title='오늘 마감이거나 마감 없이 중요한 일';list.append(heading);
+      for(const t of suggested.sort(compareTasks))list.append(taskRow(t,autoReason(t,daysLeft)))
     }
-    if(!t.done){
-      const actions=node('div',null,'actions');row.append(actions);
-      if(t.at==null)actions.append(icon(t.today?'★':'☆',t.today?'오늘 선택 해제':'오늘로 고르기',()=>{t.today=!t.today;save(t)}));
-      actions.append(icon('◷','작업 시간 편집',()=>openTime(t,t.at??660,t.len??30)));
-      if(t.at!=null)actions.append(icon('×','시간 배정 취소',()=>{delete t.at;save(t)}));
-    }
-    list.append(row)
+  }else{
+    const items=tasks.filter(t=>!t.inbox&&(t.group==='버킷리스트')===bucket).sort(compareTasks);
+    if(!items.length)list.append(node('p','아직 항목이 없습니다.'));
+    for(const t of items)list.append(taskRow(t))
   }
   if(today)drawTimeline()
 }
