@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, SafeAreaView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { dayKey, overdueTasks, type Task } from '@skedula/core';
-import { useTasks } from './src/lib/store';
+import { useStore } from './src/lib/store';
 import { useNow } from './src/lib/useNow';
 import { TodayScreen } from './src/screens/TodayScreen';
 import { ListScreen } from './src/screens/ListScreen';
@@ -15,7 +15,7 @@ const PAGES = ['오늘', '할 일', '버킷리스트', '계정'] as const;
 type Page = (typeof PAGES)[number];
 
 export default function App() {
-  const store = useTasks();
+  const store = useStore();
   const now = useNow();
   const [page, setPage] = useState<Page>('오늘');
   const [editing, setEditing] = useState<{ task: Task | null } | null>(null);

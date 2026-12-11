@@ -1,89 +1,88 @@
-// 할 일 저장소. 항상 이 기기(AsyncStorage)에 먼저 저장하고,
+// 저장소. 항상 이 기기(AsyncStorage)에 먼저 저장하고,
 // 로그인되어 있으면 Supabase와 합친 뒤 실시간으로 다른 기기의 변경을 받는다.
+// 지운 항목은 deleted로 남겨 다른 기기에서 되살아나지 않게 한다.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Session } from '@supabase/supabase-js';
-import { mergeTasks, type Task } from '@skedula/core';
+import { mergeTasks, type Appointment, type Task } from '@skedula/core';
 import { supabase } from './supabase';
-import { fromRow, toRow, type TaskRow } from './remote';
-
-const LOCAL_KEY = 'skedula.tasks.v1';
-const AUTO_KEY = 'skedula.autoToday';
+import { fromApptRow, fromRow, toApptRow, toRow } from './remote';
 
 export type SyncState = 'local' | 'signed-out' | 'syncing' | 'synced' | 'error';
+type Item = { id: string; updatedAt: string; deleted?: boolean };
+type Spec<T> = { table: string; localKey: string; fromRow: (r: any) => T; toRow: (t: T) => object };
 
-export function useTasks() {
-  const [tasks, setTasks] = useState<Task[]>([]);
+function useSynced<T extends Item>(spec: Spec<T>, session: Session | null, report: (s: SyncState) => void) {
+  const [items, setItems] = useState<T[]>([]);
   const [loaded, setLoaded] = useState(false);
-  const [autoShow, setAutoShowState] = useState(true);
-  const [session, setSession] = useState<Session | null>(null);
-  const [sync, setSync] = useState<SyncState>(supabase ? 'signed-out' : 'local');
-  const tasksRef = useRef(tasks);
-  tasksRef.current = tasks;
-
-  const saveLocal = (next: Task[]) => AsyncStorage.setItem(LOCAL_KEY, JSON.stringify(next));
+  const ref = useRef(items);
+  ref.current = items;
+  const saveLocal = (next: T[]) => AsyncStorage.setItem(spec.localKey, JSON.stringify(next));
 
   useEffect(() => {
-    (async () => {
-      const [raw, auto] = await Promise.all([AsyncStorage.getItem(LOCAL_KEY), AsyncStorage.getItem(AUTO_KEY)]);
-      if (raw) setTasks(JSON.parse(raw));
-      setAutoShowState(auto !== 'off');
-      setLoaded(true);
-    })();
-    if (!supabase) return;
-    supabase.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
-    return () => data.subscription.unsubscribe();
+    AsyncStorage.getItem(spec.localKey).then(raw => { if (raw) setItems(JSON.parse(raw)); setLoaded(true); });
   }, []);
 
-  // 로그인하면 서버 목록과 합치고, 이 기기에만 있던 변경을 올린 뒤 실시간 구독
   const pull = useCallback(async () => {
     if (!supabase || !session) return;
-    setSync('syncing');
-    const { data, error } = await supabase.from('tasks').select('*');
-    if (error) { setSync('error'); return; }
-    const remote = (data as TaskRow[]).map(fromRow);
-    const merged = mergeTasks(remote, tasksRef.current);
-    const remoteById = new Map(remote.map(t => [t.id, t]));
-    const toPush = merged.filter(t => remoteById.get(t.id)?.updatedAt !== t.updatedAt);
+    report('syncing');
+    const { data, error } = await supabase.from(spec.table).select('*');
+    if (error) return report('error');
+    const remote = (data as any[]).map(spec.fromRow);
+    const merged = mergeTasks(remote as any, ref.current as any) as unknown as T[];
+    const remoteAt = new Map(remote.map(t => [t.id, t.updatedAt]));
+    const toPush = merged.filter(t => remoteAt.get(t.id) !== t.updatedAt);
     if (toPush.length) {
-      const { error: pushError } = await supabase.from('tasks').upsert(toPush.map(toRow));
-      if (pushError) { setSync('error'); return; }
+      const { error: e } = await supabase.from(spec.table).upsert(toPush.map(spec.toRow));
+      if (e) return report('error');
     }
-    setTasks(merged); saveLocal(merged); setSync('synced');
+    setItems(merged); saveLocal(merged); report('synced');
   }, [session]);
 
   useEffect(() => {
-    if (!supabase) return;
-    if (!session) { setSync('signed-out'); return; }
-    if (!loaded) return;
+    if (!supabase || !session || !loaded) return;
     pull();
-    const channel = supabase.channel('tasks-changes')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks' }, () => pull())
+    const channel = supabase.channel(spec.table + '-changes')
+      .on('postgres_changes', { event: '*', schema: 'public', table: spec.table }, () => pull())
       .subscribe();
     return () => { supabase?.removeChannel(channel); };
   }, [session, loaded, pull]);
 
-  const commit = useCallback((next: Task[], changed: Task[]) => {
-    setTasks(next); saveLocal(next);
-    if (!supabase || !session) return;
-    supabase.from('tasks').upsert(changed.map(toRow)).then(({ error }) => setSync(error ? 'error' : 'synced'));
-  }, [session]);
-
-  const upsert = useCallback((t: Task) => {
+  const upsert = useCallback((t: T) => {
     const stamped = { ...t, updatedAt: new Date().toISOString() };
-    const list = tasksRef.current;
+    const list = ref.current;
     const next = list.some(x => x.id === t.id) ? list.map(x => (x.id === t.id ? stamped : x)) : [...list, stamped];
-    commit(next, [stamped]);
-  }, [commit]);
+    ref.current = next; setItems(next); saveLocal(next);
+    if (supabase && session)
+      supabase.from(spec.table).upsert(spec.toRow(stamped)).then(({ error }) => report(error ? 'error' : 'synced'));
+  }, [session]);
+  const remove = useCallback((t: T) => upsert({ ...t, deleted: true }), [upsert]);
 
-  // 지운 일은 표시만 해 두어 다른 기기에서 되살아나지 않게 한다
-  const remove = useCallback((t: Task) => upsert({ ...t, deleted: true }), [upsert]);
+  return { items: items.filter(t => !t.deleted), loaded, upsert, remove, pull };
+}
 
-  const setAutoShow = useCallback((on: boolean) => {
-    setAutoShowState(on); AsyncStorage.setItem(AUTO_KEY, on ? 'on' : 'off');
+const TASKS: Spec<Task> = { table: 'tasks', localKey: 'skedula.tasks.v1', fromRow, toRow };
+const APPTS: Spec<Appointment> = { table: 'appointments', localKey: 'skedula.appointments.v1', fromRow: fromApptRow, toRow: toApptRow };
+const AUTO_KEY = 'skedula.autoToday';
+
+export function useStore() {
+  const [session, setSession] = useState<Session | null>(null);
+  const [sync, setSync] = useState<SyncState>(supabase ? 'signed-out' : 'local');
+  const [autoShow, setAutoShowState] = useState(true);
+  useEffect(() => {
+    AsyncStorage.getItem(AUTO_KEY).then(v => setAutoShowState(v !== 'off'));
+    if (!supabase) return;
+    supabase.auth.getSession().then(({ data }) => setSession(data.session));
+    const { data } = supabase.auth.onAuthStateChange((_e, s) => { setSession(s); if (!s) setSync('signed-out'); });
+    return () => data.subscription.unsubscribe();
   }, []);
-
-  const visible = tasks.filter(t => !t.deleted);
-  return { tasks: visible, loaded, upsert, remove, autoShow, setAutoShow, session, sync, refresh: pull };
+  const tasks = useSynced(TASKS, session, setSync);
+  const appts = useSynced(APPTS, session, setSync);
+  const setAutoShow = useCallback((on: boolean) => { setAutoShowState(on); AsyncStorage.setItem(AUTO_KEY, on ? 'on' : 'off'); }, []);
+  return {
+    tasks: tasks.items, upsert: tasks.upsert, remove: tasks.remove,
+    appointments: appts.items, upsertAppointment: appts.upsert, removeAppointment: appts.remove,
+    loaded: tasks.loaded && appts.loaded, autoShow, setAutoShow, session, sync,
+    refresh: () => { tasks.pull(); appts.pull(); },
+  };
 }

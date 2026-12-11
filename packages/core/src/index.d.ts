@@ -1,7 +1,7 @@
 export interface Task {
   id: string;
   title: string;
-  kind: '할 일' | '버킷리스트';
+  kind: '할 일' | '버킷리스트' | '메모';
   level: number;
   due: string | null;
   dueTime: string | null;
@@ -30,3 +30,30 @@ export function overdueTasks(tasks: Task[], now: Date): Task[];
 export function extendDue(t: Task, newDue: string, now: Date): Task | null;
 export function newTask(fields: Partial<Task> & { title: string }, now?: Date): Task;
 export function mergeTasks(a: Task[], b: Task[]): Task[];
+export function randomId(): string;
+
+export interface Appointment {
+  id: string; title: string; date: string; at: number; len: number;
+  repeat: '' | 'daily' | 'weekly'; travel: number; deleted?: boolean; updatedAt: string;
+}
+export interface ScheduleItem {
+  key: string; title: string; at: number; len: number;
+  fixed?: boolean; buffer?: boolean; done?: boolean; source?: Appointment; task?: Task;
+}
+export type PlacedItem = ScheduleItem & { lane: number; lanes: number; span: number };
+export function occurs(a: Appointment, date: string): boolean;
+export function calendarBlocks(appointments: Appointment[], date: string): ScheduleItem[];
+export function scheduledItems(appointments: Appointment[], tasks: Task[], date: string): ScheduleItem[];
+export function layoutEvents(items: ScheduleItem[]): PlacedItem[];
+export function findClash(items: ScheduleItem[], at: number, len: number, ignoreKey?: string): ScheduleItem | null;
+export function snap15(minute: number): number;
+export function rangeBetween(a: number, b: number): [number, number];
+export function clock(m: number): string;
+export function rangeText(i: { at: number; len: number }): string;
+export function repeatText(r: Appointment['repeat']): string;
+export function weekStart(key: string): string;
+export function weekDays(key: string): string[];
+export function monthGrid(key: string): { date: string; inMonth: boolean }[];
+export function addMonths(key: string, n: number): string;
+export function dueOn(tasks: Task[], date: string): Task[];
+export function newAppointment(f: Partial<Appointment> & { title: string; date: string; at: number; len: number }, now?: Date): Appointment;

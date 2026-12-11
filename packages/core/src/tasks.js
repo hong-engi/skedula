@@ -5,7 +5,7 @@
  * @typedef {Object} Task
  * @property {string} id
  * @property {string} title
- * @property {'할 일'|'버킷리스트'} kind
+ * @property {'할 일'|'버킷리스트'|'메모'} kind  메모는 메모함에 담아 둔 생각
  * @property {number} level        중요도 1–10, 새 할 일은 5
  * @property {string|null} due     마감일 YYYY-MM-DD
  * @property {string|null} dueTime 마감 시각 HH:MM
@@ -72,7 +72,7 @@ export const compareTasks = now => (a, b) =>
 
 /** '챙길 일'로 자동 표시하는 이유, 아니면 '' */
 export function autoReason(t, now) {
-  if (t.done || isPickedToday(t, now) || t.kind === '버킷리스트') return '';
+  if (t.done || isPickedToday(t, now) || t.kind !== '할 일') return '';
   if (isOverdue(t, now)) return '마감 지남';
   if (t.due && daysLeft(t, now) === 0) return `오늘 ${t.dueTime ? t.dueTime + ' ' : ''}마감`;
   if (!t.due && t.level >= AUTO_LEVEL) return '마감 없음 · 중요';
@@ -88,7 +88,7 @@ export function todayLists(tasks, now, auto = true) {
 }
 
 /** 앱을 열 때 삭제나 기한 연장을 물어볼 일 */
-export const overdueTasks = (tasks, now) => tasks.filter(t => isOverdue(t, now));
+export const overdueTasks = (tasks, now) => tasks.filter(t => t.kind !== '메모' && isOverdue(t, now));
 
 /** 기한 연장: 새 마감이 지금보다 뒤여야 한다. 맞지 않으면 null */
 export function extendDue(t, newDue, now) {
@@ -104,7 +104,7 @@ export function newTask(fields, now = new Date()) {
     done: false, updatedAt: now.toISOString(),
   };
 }
-function randomId() {
+export function randomId() {
   return globalThis.crypto?.randomUUID?.() ??
     'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => (Math.random() * 16 | 0).toString(16));
 }

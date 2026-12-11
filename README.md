@@ -29,7 +29,7 @@ Supabase 설정이 없으면 앱은 그 기기에만 저장한다.
 ## Supabase 연결 (한 번만)
 
 1. [supabase.com](https://supabase.com)에서 새 프로젝트를 만든다.
-2. SQL Editor에 `supabase/migrations/20261211000000_tasks.sql` 내용을 붙여 넣고 실행한다.
+2. SQL Editor에 `supabase/migrations/20261211000000_init.sql` 내용을 붙여 넣고 실행한다.
 3. Authentication > Email Templates의 Magic Link 메일 본문에 `{{ .Token }}`을 넣어 6자리 로그인 코드가 메일로 오게 한다.
 4. Project Settings > API에서 Project URL과 publishable(anon) key를 복사해, `apps/app/.env.example`을 `apps/app/.env`로 복사한 뒤 채운다. `.env`는 git에 올라가지 않는다.
 5. 앱의 ‘계정’에서 이메일로 코드를 받아 로그인하면, 같은 계정으로 로그인한 기기끼리 목록이 바로 맞춰진다.
