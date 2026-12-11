@@ -60,3 +60,6 @@ h1{font-size:29px;letter-spacing:-1px}h2{font-size:16px}
 @media(max-width:610px){header:has(#calendarMemo:not([hidden])){flex-wrap:wrap}#calendarMemo{order:3;flex-basis:100%;max-width:100%;margin:4px 0 0}}
 .list-sub{margin:18px 0 4px;font-size:13px;font-weight:600;color:#52655a}.reason{color:#732232}
 .auto-toggle{display:flex;gap:6px;align-items:center;margin-top:14px;font-size:12px;color:#536559}
+#overdue{width:min(560px,92vw)}#overdue p{margin:4px 0 12px;color:#536559}#overdueHint:empty{display:none}#overdueHint{color:#732232}
+.overdue-item{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:8px;align-items:center;padding:10px 0;border-top:1px solid #dde5dc}.overdue-item .meta{color:#732232}
+#overdue button.danger{color:#732232}#overdue footer{display:flex;justify-content:flex-end;margin-top:12px}

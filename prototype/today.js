@@ -145,12 +145,12 @@ function render(){
   el('autoToggle').hidden=!today;el('autoShow').checked=autoShow;
   const list=el('tasks');list.replaceChildren();
   if(today){
-    const {picked,suggested}=todayLists(tasks,daysLeft,autoShow);
+    const {picked,suggested}=todayLists(tasks,daysLeft,autoShow,hoursToDeadline);
     if(!picked.length){list.append(node('p','오늘 하기로 고른 일이 없습니다.'));list.append(button('할 일에서 고르기',()=>navigate('할 일')))}
     for(const t of picked.sort(compareTasks))list.append(taskRow(t));
     if(suggested.length){
       const heading=node('h3','챙길 일','list-sub');heading.title='오늘 마감이거나 마감 없이 중요한 일';list.append(heading);
-      for(const t of suggested.sort(compareTasks))list.append(taskRow(t,autoReason(t,daysLeft)))
+      for(const t of suggested.sort(compareTasks))list.append(taskRow(t,autoReason(t,daysLeft,hoursToDeadline)))
     }
   }else{
     const items=tasks.filter(t=>!t.inbox&&(t.group==='버킷리스트')===bucket).sort(compareTasks);
@@ -254,6 +254,34 @@ el('form').onsubmit=e=>{
 };
 render();
 if(page==='오늘')jumpToNow();
+// 앱을 열 때 마감이 지난 일을 알리고, 하나씩 삭제하거나 기한을 늘린다. '나중에'는 이 창을 닫을 때까지 다시 묻지 않는다.
+function renderOverdue(){
+  const items=overdueTasks(tasks,hoursToDeadline), box=el('overdueList');box.replaceChildren();
+  if(!items.length)return false;
+  for(const t of items){
+    const item=node('div',null,'overdue-item'), date=node('input');
+    date.type='date';date.min=dayKey;date.value=dayAfter(1);date.setAttribute('aria-label',t.title+' 새 마감일');
+    const extend=button('기한 연장',()=>{
+      const before=t.due;t.due=date.value;
+      if(!t.due||hoursToDeadline(t)<0){t.due=before;el('overdueHint').textContent='지금보다 뒤의 날짜를 골라 주세요.';date.focus();return}
+      afterOverdue()
+    });
+    extend.setAttribute('aria-label',t.title+' 기한 연장');
+    const remove=button('삭제',()=>{tasks.splice(tasks.indexOf(t),1);afterOverdue()});
+    remove.setAttribute('aria-label',t.title+' 삭제');remove.className='danger';
+    const info=node('div',null,'info');info.append(node('strong',t.title),node('div',dueText(t),'meta'));
+    item.append(info,date,extend,remove);box.append(item)
+  }
+  return true
+}
+function afterOverdue(){
+  el('overdueHint').textContent='';persist();render();
+  if(renderOverdue())el('overdueList').querySelector('input')?.focus();else el('overdue').close()
+}
+function postponeOverdue(){sessionStorage.setItem('skedula-overdue-later','1')}
+el('overdueLater').onclick=()=>{postponeOverdue();el('overdue').close()};
+el('overdue').addEventListener('cancel',postponeOverdue);
+if(!sessionStorage.getItem('skedula-overdue-later')&&renderOverdue())el('overdue').showModal();
 function refreshClock(){
   if(new Date().toLocaleDateString('sv-SE')!==dayKey && !document.querySelector('dialog[open]')){location.reload();return}
   updateNow();

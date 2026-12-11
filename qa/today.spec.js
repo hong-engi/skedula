@@ -3,7 +3,12 @@ const { pathToFileURL } = require('node:url');
 const path = require('node:path');
 
 const preview = pathToFileURL(path.resolve(__dirname, '../prototype/today.html')).href;
-test.beforeEach(async ({ page }) => { await page.goto(preview); });
+test.beforeEach(async ({ page }) => {
+  await page.goto(preview);
+  // 저녁에 돌리면 오늘 17:00 마감인 예시 회신이 마감 지난 일로 먼저 뜬다.
+  const later=page.getByRole('button',{name:'나중에'});
+  if(await later.isVisible())await later.click();
+});
 
 test('중요도와 마감을 바꾸고 오늘로 고른 뒤 다시 열기', async ({ page }) => {
   await page.getByRole('button', { name: '할 일', exact: true }).click();
@@ -209,6 +214,9 @@ test('시간표 드래그 미리보기는 15분 경계에서 즉시 바뀐다',a
   await expect(page.getByRole('button',{name:'종료 오전 30분 조정'})).toBeVisible();
 });
 test('오늘 화면에 챙길 일을 보여주고 자동 표시를 끄면 고른 일만 남긴다',async({page})=>{
+  const morning=new Date();morning.setHours(9,0,0,0);
+  await page.clock.install({time:morning});
+  await page.reload();
   const list=page.locator('#tasks');
   const reply=list.locator('.row').filter({hasText:'회신 보내기'});
   const portfolio=list.locator('.row').filter({hasText:'포트폴리오 정리'});
@@ -224,4 +232,34 @@ test('오늘 화면에 챙길 일을 보여주고 자동 표시를 끄면 고른
   await expect(portfolio).toHaveCount(1);
   await expect(list).not.toContainText('회신 보내기');
   await expect(page.getByLabel('챙길 일 자동 표시')).not.toBeChecked();
+});
+test('앱을 열 때 마감 지난 일을 묻고 기한 연장과 삭제를 반영한다',async({page})=>{
+  const evening=new Date();evening.setHours(18,0,0,0);
+  await page.clock.install({time:evening});
+  await page.evaluate(()=>{sessionStorage.clear();const d=JSON.parse(localStorage.getItem('skedula-tasks-v3'));d.tasks.push({title:'어제 정산',group:'내 할 일',level:4,due:new Date(Date.now()-864e5).toLocaleDateString('sv-SE'),dueTime:''});localStorage.setItem('skedula-tasks-v3',JSON.stringify(d))});
+  await page.reload();
+  const dialog=page.getByRole('dialog',{name:'마감이 지난 일'});
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText('회신 보내기');
+  await expect(dialog).toContainText('어제 정산');
+  await dialog.getByRole('button',{name:'회신 보내기 기한 연장'}).click();
+  await expect(dialog).not.toContainText('회신 보내기');
+  await dialog.getByRole('button',{name:'어제 정산 삭제'}).click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole('button',{name:'할 일',exact:true}).click();
+  await expect(page.locator('.row').filter({hasText:'회신 보내기'}).locator('time')).toContainText('내일 마감');
+  await expect(page.locator('#tasks')).not.toContainText('어제 정산');
+  await page.reload();
+  await expect(dialog).toBeHidden();
+});
+
+test('나중에를 누르면 새로고침해도 다시 묻지 않고 챙길 일에 마감 지남으로 남는다',async({page})=>{
+  const evening=new Date();evening.setHours(18,0,0,0);
+  await page.clock.install({time:evening});
+  await page.evaluate(()=>sessionStorage.clear());
+  await page.reload();
+  await page.getByRole('button',{name:'나중에'}).click();
+  await page.reload();
+  await expect(page.getByRole('dialog',{name:'마감이 지난 일'})).toBeHidden();
+  await expect(page.locator('#tasks .row').filter({hasText:'회신 보내기'}).locator('.reason')).toHaveText('마감 지남');
 });
